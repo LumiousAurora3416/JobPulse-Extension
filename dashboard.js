@@ -60,8 +60,8 @@ function fieldValue(rec, name) {
 
 // 「结果」列的分组。必须与 agent/status_rules.py 保持一致（改一处要三处同步：
 // status_rules.py / 本文件 / 飞书列选项）。提醒状态列已改为公式列，不再参与统计。
-var RESULT_REMINDABLE = ["简历", "测评", "面试"];                 // 进行中（还会被催）
-var RESULT_LOST = ["简历挂", "一面挂", "二面挂", "三面挂"];         // 被拒
+var RESULT_REMINDABLE = ["简历", "笔试", "测评", "面试"];           // 进行中（还会被催）
+var RESULT_LOST = ["简历挂", "笔试挂", "一面挂", "二面挂", "三面挂"];  // 被拒
 var RESULT_OFFER = ["offer"];
 var RESULT_QUIET = ["无反馈", "放弃"];                            // 无结论结束
 var RESULT_INTERVIEWED = ["面试", "一面挂", "二面挂", "三面挂", "offer"]; // 走到过面试的

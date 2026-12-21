@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.12.4 (2026-12-21)
+
+### 修复 — 每日推送停了 20 天 + 点卡片后卡片不刷新
+
+**现象 1**：12 月初起不再收到每日跟进卡片。
+
+**根因 1**：GitHub 公开仓库 **60 天无提交会自动停用 schedule**（workflow 状态 `disabled_inactivity`）——最后一次推送 10-01，最后一次定时运行 11-30，正好 60 天。最后一次运行日志本身正常（380 条记录、163 条待跟进、发 10/10 张卡），代码筛选逻辑没问题。
+
+**修复 1**：重新启用 workflow（`gh workflow enable "JobPulse Agent"`），并 push 本次 commit 重置 60 天计时。
+
+**现象 2**：点卡片按钮后，表格「结果」列更新了，但卡片内容不变（标题还是「📌 投递跟进提醒」、进展还是旧值、按钮还在）。
+
+**根因 2**：
+- 更新卡片走 `PATCH /im/v1/messages/:message_id`，飞书要求卡片 `config` 里**显式声明 `"update_multi": true`**（更新前后卡片都要有）。本项目卡片模板从没写过 → PATCH 一直失败，错误只打印在 Render 日志里，前端看不出来
+- 同一个接口**只能更新 14 天内发送的消息**（错误码 230031）。12-16 点的 11-30 发的卡已经 16 天
+- 回调更新卡片用的是记录里的「消息ID」字段（只存最新一张卡），点旧卡会更新错卡
+
+**修复 2**：
+- `cards.py`：`follow_up_card` / `updated_card` 的 `config` 加 `"update_multi": True`
+- `callback_server.py`：优先用回调 payload 自带的 `open_message_id`（被点的那张卡），取不到再回退到记录的「消息ID」/ 本地 store
+- 说明：已发出的旧卡片无法补救（缺 `update_multi` 且可能超 14 天），新发的卡片生效
+
+### 修复 — 「笔试」「笔试挂」补进结果状态机
+
+**现象**：表里已有 14 条「笔试」、4 条「笔试挂」，但 `status_rules.py` 没定义这两个值 → 笔试记录永远不会被催，笔试挂不算终态（统计里归入未识别）。
+
+**改动**：
+- 口径：「笔试」= 过程态（要催），「笔试挂」= 终态（归入被拒）
+- `agent/status_rules.py`：过程态加「笔试」进可提醒池；终态加「笔试挂」进 `RESULT_LOST`；卡片按钮——简历卡加「笔试」按钮，新增笔试卡（进面试 / 笔试挂）
+- `dashboard.js`：`RESULT_REMINDABLE` / `RESULT_LOST` 同步
+- `agent/message_agent.py`：系统提示词的结果枚举同步（tool schema 自动跟随 `RESULT_OPTIONS`）
+- ⚠️ 飞书「提醒状态」公式列需在网页端手动加上 `{结果}="笔试"`（纯展示列，代码不读不写）
+
+**改动文件**
+- `agent/cards.py`、`agent/callback_server.py`、`agent/status_rules.py`、`agent/message_agent.py`、`dashboard.js`、`AGENTS.md`
+
 ## v1.12.3 (2026-10-01)
 
 ### 修复 — 机器人把同一批岗位记录写了两遍

@@ -73,7 +73,9 @@ def follow_up_card(company: str, position: str, days: int, url: str, record_id: 
         elements.append({"tag": "action", "actions": actions})
 
     return {
-        "config": {"wide_screen_mode": True},
+        # update_multi=True is required by Feishu's message PATCH API;
+        # without it the card cannot be updated after sending.
+        "config": {"wide_screen_mode": True, "update_multi": True},
         "header": {"title": {"tag": "plain_text", "content": "📌 投递跟进提醒"}, "template": "blue"},
         "elements": elements,
     }
@@ -83,7 +85,8 @@ def updated_card(company: str, position: str, new_status: str):
     """按钮点击后返回的「已更新」卡片，替换原卡片"""
     icon = _result_icon(new_status)
     card = {
-        "config": {"wide_screen_mode": True},
+        # Must also carry update_multi=True: Feishu checks both the old and new card
+        "config": {"wide_screen_mode": True, "update_multi": True},
         "header": {
             "title": {"tag": "plain_text", "content": f"{icon} 进展已更新"},
             "template": "green",

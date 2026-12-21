@@ -171,6 +171,8 @@ def handle_card_action(payload: dict) -> dict:
     action_type = value.get("action")
     record_id = value.get("record_id")
     new_status = value.get("status")
+    # 被点击的那张卡片的消息 ID（回调 payload 自带）
+    clicked_message_id = payload.get("open_message_id", "")
 
     print(f"  📩 收到回调: action={action_type}, record_id={record_id}, status={new_status}")
 
@@ -180,7 +182,7 @@ def handle_card_action(payload: dict) -> dict:
     # Process in background thread to respond within Feishu's 3s timeout
     thread = threading.Thread(
         target=_process_card_action,
-        args=(record_id, new_status),
+        args=(record_id, new_status, clicked_message_id),
         daemon=True,
     )
     thread.start()
@@ -188,7 +190,7 @@ def handle_card_action(payload: dict) -> dict:
     return {"code": 0}
 
 
-def _process_card_action(record_id: str, new_status: str):
+def _process_card_action(record_id: str, new_status: str, clicked_message_id: str = ""):
     """后台线程：更新表格记录 + 替换卡片内容
 
     按钮的 status 就是「结果」列的合法值（由 status_rules.CARD_ACTIONS 生成），
@@ -216,11 +218,13 @@ def _process_card_action(record_id: str, new_status: str):
 
         print(f"  ✅ 已更新记录 {record_id} → {new_status}")
 
-        # 获取记录详情，优先从飞书表格"消息ID"字段读取 message_id
+        # 获取记录详情：公司/岗位用于卡片文案；优先更新「被点击的那张卡片」
         rec = client.get_record(record_id)
         company = client.field_value(rec, "公司") if rec else ""
         position = client.field_value(rec, "岗位") if rec else ""
-        message_id = client.field_value(rec, "消息ID") if rec else ""
+        # 记录里的「消息ID」只存最新一张卡，点旧卡会更新错卡；所以先用 payload 的
+        # open_message_id，拿不到才回退到记录里的最新消息 ID
+        message_id = clicked_message_id or (client.field_value(rec, "消息ID") if rec else "")
 
         # fallback: 本地 message_store.json
         if not message_id:
