@@ -385,6 +385,8 @@ function extractJobPageData() {
     company = "网易";
   } else if (/zhaopin\.meituan/.test(hostname) && !company) {
     company = "美团";
+  } else if (/talent\.baidu\.com/.test(hostname) && !company) {
+    company = "百度";
   } else if (/zhipin\.com/.test(hostname) && !company) {
     // BOSS直聘: company name is in a link with /company/ in href
     var zhipinCompany = document.querySelector('a[href*="/company/"]');
@@ -438,6 +440,9 @@ function extractJobPageData() {
       '[class*="positionName"]',
       '[class*="job-title-text"]',
       '[class*="detail-title"]',
+      // Meituan detail page: div.postion_name > span.title ("postion" is their typo).
+      // Use "> .title" to skip the sibling tag span (e.g. "校招-正式").
+      ".postion_name > .title",
       // mokahr campus_apply (SPA 渲染，class 名不固定)
       // moka 设计系统类名形如 sd-foundation-heading-40-axnSz：前缀稳定，尾部 hash 每次发版会变，
       // 所以只匹配前缀。岗位名是页面第一个该类的元素，其后是同类的 JD 章节标题（职位描述/职位信息）
@@ -671,6 +676,12 @@ function extractJobPageData() {
         break;
       }
     }
+  }
+
+  // If every rule failed and position is still a placeholder (e.g. "职位详情"),
+  // clear it so the user fills it manually instead of saving a garbage value.
+  if (posClean && isBadTitle(posClean)) {
+    posClean = "";
   }
 
   jd = clean(jd);
