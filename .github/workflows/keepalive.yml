@@ -1,0 +1,25 @@
+name: Keepalive
+
+# Render free instances sleep after ~15 minutes idle.
+# Feishu card callbacks must respond within 3 seconds, while a cold start takes ~30s,
+# so clicks on a sleeping instance fail immediately with a timeout error (nothing is processed).
+# Ping /health every 10 minutes during 08:00-20:00 (UTC+8) to keep the service awake.
+# 08:00-20:00 CST = 00:00-12:00 UTC.
+
+on:
+  schedule:
+    # Every 10 min, hours 00-11 UTC => 08:00-19:50 Beijing time
+    - cron: "*/10 0-11 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping /health
+        run: |
+          # Cold start can take ~30s; allow up to 60s and never fail this job
+          code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 \
+            https://jobpulse-extension.onrender.com/health || true)
+          echo "health status: ${code:-failed}"
