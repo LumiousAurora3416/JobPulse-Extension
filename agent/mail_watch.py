@@ -326,6 +326,30 @@ def build_fields(mail, verdict, pending=None):
     return fields
 
 
+def _parse_ms(val):
+    """Normalize a Feishu date value to epoch milliseconds (int) or None.
+
+    field_value() returns date fields as strings, so downstream code must not
+    assume a number (str / 1000 raised TypeError in build_prompt).
+    """
+    if val is None or val == "":
+        return None
+    if isinstance(val, (int, float)):
+        return int(val)
+    s = str(val).strip()
+    try:
+        return int(float(s))          # numeric string, e.g. "1766000000000"
+    except ValueError:
+        pass
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            dt = datetime.strptime(s, fmt)
+            return int(dt.replace(tzinfo=CST).timestamp() * 1000)
+        except ValueError:
+            continue
+    return None
+
+
 def load_existing_todos(client):
     """读「待办」表：返回 (已处理的邮件ID集合, 未完成待办摘要列表)
 
@@ -352,7 +376,7 @@ def load_existing_todos(client):
             "position": FeishuClient.field_value(rec, "岗位") or "",
             "type": FeishuClient.field_value(rec, "待办类型") or "",
             "summary": FeishuClient.field_value(rec, "事项") or "",
-            "sent": FeishuClient.field_value(rec, "邮件发送时间"),
+            "sent": _parse_ms(FeishuClient.field_value(rec, "邮件发送时间")),
         })
 
     # 只看最近的：几个月前的待办不可能是当前邮件的"重复提醒"对象
@@ -423,8 +447,15 @@ def main(argv=None):
             continue
 
         try:
+            prompt = build_prompt(mail, pending)
+        except Exception as e:
+            stats["error"] += 1
+            print(f"{head}  ⚠️ 构造提示词失败：{e}")
+            continue
+
+        try:
             # temperature=0：截止时间要逐字准，0.1 会让同一封邮件两次跑出不同结果
-            verdict = llm.classify(SYSTEM_PROMPT, build_prompt(mail, pending), temperature=0)
+            verdict = llm.classify(SYSTEM_PROMPT, prompt, temperature=0)
         except Exception as e:
             stats["error"] += 1
             print(f"{head}  ⚠️ LLM 调用失败：{e}")
@@ -463,7 +494,9 @@ def main(argv=None):
     print(f"耗时 {int((time.time() * 1000 - hit_ms) / 1000)} 秒")
     if args.dry_run:
         print("\n这是试跑，没有写入任何数据。确认判定准确后去掉 --dry-run 再跑一次。")
-    return 0
+        return 0
+    # Fail loudly in CI: a green job with every email errored hides the problem
+    return 1 if stats["error"] else 0
 
 
 if __name__ == "__main__":
