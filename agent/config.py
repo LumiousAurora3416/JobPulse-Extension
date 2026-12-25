@@ -28,6 +28,8 @@ FEISHU_TABLE_ID = env("FEISHU_TABLE_ID")       # 多维表格 Table ID（投递�
 FEISHU_TRACK_TABLE_ID = env("FEISHU_TRACK_TABLE_ID")  # 插件埋点表 Table ID（留空则丢弃埋点）
 # 「待办」表 Table ID（邮件监控写入）。表 ID 不是密钥，给个默认值省得每处都配
 FEISHU_TODO_TABLE_ID = env("FEISHU_TODO_TABLE_ID", "tblmclGkCNe8eSLo")
+# 「用户画像」表 Table ID（Bot 长期记忆）。Render 本地磁盘是临时的，画像必须存飞书
+FEISHU_PROFILE_TABLE_ID = env("FEISHU_PROFILE_TABLE_ID", "tblDMFgN9KO2PxJl")
 
 # 飞书用户/群组 ID（发消息给谁）
 # 可在飞书 Open API 调试台获取，或直接用 Webhook 地址

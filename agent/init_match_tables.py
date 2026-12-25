@@ -11,6 +11,8 @@
   7. 创建「插件埋点」表（若已存在则复用），补齐字段：事件/匿名ID/平台/详情/插件版本/发生时间
   8. 创建「待办」表（若已存在则复用），补齐字段：事项/公司/岗位/待办类型/截止时间/行动链接/
      邮件发送时间/已完成/邮件主题/邮件ID。由邮件监控 mail_watch.py 写入
+  9. 创建「用户画像」表（若已存在则复用），补齐字段：open_id/画像/更新时间。
+     Bot 长期记忆改存飞书表（Render 实例本地磁盘是临时的，重启就丢）
 
 用法: cd agent && python init_match_tables.py
 凭据来自 agent/.env（config.py 自动加载）。不要放进 Render 部署链。
@@ -130,6 +132,17 @@ TODO_FIELDS = [
     {"field_name": "邮件ID", "type": T_TEXT},        # Message-ID，去重键
 ]
 
+# ---- 用户画像表（Bot 长期记忆）----
+# Render 免费实例的本地磁盘是临时的：部署/休眠唤醒都会换新容器，本地 user_profile.json 会丢。
+# 长期记忆改存飞书表（跨重启保留）：每用户一行，「画像」存 JSON 字符串 {key: value}
+PROFILE_TABLE_NAME = "用户画像"
+PROFILE_VIEW_NAME = "画像视图"
+PROFILE_FIELDS = [
+    {"field_name": "open_id", "type": T_TEXT},    # 主字段：用户 sender_id
+    {"field_name": "画像", "type": T_TEXT},       # JSON 字符串：{"目标方向": "B端产品", ...}
+    {"field_name": "更新时间", "type": T_DATE},   # 毫秒时间戳
+]
+
 
 def api_get(token, url):
     r = requests.get(url, headers={"Authorization": f"Bearer {token}"}, timeout=15)
@@ -207,6 +220,12 @@ def find_or_create_track_table(token, tables):
 def find_or_create_todo_table(token, tables):
     return find_or_create_table(
         token, tables, TODO_TABLE_NAME, TODO_VIEW_NAME, TODO_FIELDS[0]
+    )
+
+
+def find_or_create_profile_table(token, tables):
+    return find_or_create_table(
+        token, tables, PROFILE_TABLE_NAME, PROFILE_VIEW_NAME, PROFILE_FIELDS[0]
     )
 
 
@@ -436,6 +455,12 @@ def main():
     for spec in TODO_FIELDS[1:]:
         ensure_field(token, todo_tid, spec)
 
+    # 8) 用户画像表（Bot 长期记忆，新建或复用），补齐字段
+    print("— 用户画像表 —")
+    profile_tid = find_or_create_profile_table(token, tables)
+    for spec in PROFILE_FIELDS[1:]:
+        ensure_field(token, profile_tid, spec)
+
     print("\n== 完成 ==")
     print(f"简历库 table_id = {resume_tid}")
     print("（插件设置页「简历库 Table ID」可留空，会自动按表名查找）")
@@ -443,6 +468,8 @@ def main():
     print("（下一步要用：填进 Render 环境变量 FEISHU_TRACK_TABLE_ID）")
     print(f"待办表 table_id = {todo_tid}")
     print("（下一步要用：填进 config 的 FEISHU_TODO_TABLE_ID）")
+    print(f"用户画像表 table_id = {profile_tid}")
+    print("（下一步要用：填进 config 的 FEISHU_PROFILE_TABLE_ID）")
 
 
 if __name__ == "__main__":

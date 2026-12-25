@@ -189,7 +189,8 @@ python agent.py --full         # 同时执行追踪 + 分析
 
 - 工具定义在 `agent/message_agent.py` 的 `TOOLS` 注册表，新增工具只需加一个函数 + schema
 - 不支持 function calling 的端点自动降级到旧 classify 流程（`_fallback_reply`）
-- 多轮记忆存本地 `agent/conversation_store.json`（已加入 .gitignore）
+- 多轮短期记忆存本地 `agent/conversation_store.json`（已加入 .gitignore；实例重启即清，只影响多轮指代）
+- **长期记忆（v1.12.6）存飞书「用户画像」表**（`agent/profile.py`，由 `save_memory` / `recall_memory` 工具读写）：每用户一行 `open_id` / `画像`(JSON) / `更新时间`。之前存本地 `user_profile.json`，但 Render 实例的本地磁盘是临时的——部署、休眠唤醒都会换新容器，画像一重启就丢（表现为「昨天说记好了，今天说画像空」）。无飞书配置或 API 失败时回退本地文件。注意短期记忆和 `message_store.json` 仍在本地，重启仍会清
 
 **事件回调必须幂等（v1.12.3）**：飞书要求事件回调 **3 秒内**返回，**超时会把同一个事件再推一次**——实测同一条消息被推 3 次（0s / 196ms / 5min）。而 Render 免费实例冷启动要 11 秒，必然超时。所以回调端要假设**任何事件都可能到达多次**：
 - `callback_server.py` 按 `header.event_id` 去重（内存字典 + 30 分钟过期），重复事件直接丢弃不再起线程

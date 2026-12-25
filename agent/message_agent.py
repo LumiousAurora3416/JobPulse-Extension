@@ -720,12 +720,17 @@ def _make_executor(ctx: dict):
     """
     def executor(name: str, args: dict) -> dict:
         entry = TOOLS.get(name)
+        brief_args = str(args)[:120].replace("\n", " ")
         if not entry:
+            print(f"  🔧 工具调用: {name} 参数={brief_args} -> 未知工具")
             return {"ok": False, "error": f"未知工具 {name}"}
         try:
             result = entry["function"](ctx, **args)
+            brief_res = str(result)[:120].replace("\n", " ")
+            print(f"  🔧 工具调用: {name} 参数={brief_args} -> ok {brief_res}")
             return {"ok": True, "result": result}
         except Exception as e:
+            print(f"  🔧 工具调用: {name} 参数={brief_args} -> 失败: {e}")
             return {"ok": False, "error": f"{name} 执行失败: {e}"}
     return executor
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.12.6 (2026-12-25)
+
+### 修复 — Bot 长期记忆「昨天记了今天就忘 / 画像为空」
+
+**现象**：多次告诉 Bot 目标方向等背景，Bot 回「记好了」，但第二天再问画像为空、之前说的全忘。
+
+**根因**：长期记忆（`agent/profile.py`）存在本地文件 `agent/user_profile.json`。Render 免费实例的磁盘是**临时的**——部署、实例休眠后唤醒都会换新容器，文件重置为空白。昨晚写入的画像随着实例休眠消失了（今早 8:00 保活 ping 唤醒的是全新容器）。另外工具调用原本没有任何日志，无法分辨「没调用 `save_memory`」还是「调用了但被重启清掉」。
+
+**修复**：
+- 新建飞书「用户画像」表（`tblDMFgN9KO2PxJl`）：open_id / 画像(JSON) / 更新时间
+- `agent/profile.py` 改为读写飞书表（每用户一行，upsert）；本地 `user_profile.json` 仅在无飞书配置或 API 失败时兜底
+- `agent/message_agent.py`：`_make_executor` 增加工具调用日志（工具名 + 参数 + 结果摘要），方便核对 `save_memory` 是否真的执行
+- `agent/init_match_tables.py`：幂等创建「用户画像」表；`agent/config.py` 新增 `FEISHU_PROFILE_TABLE_ID`（带默认值）
+- 已知未覆盖：短期记忆 `conversation_store.json`、`message_store.json` 仍在实例本地，重启即清
+
+**改动文件**
+- `agent/profile.py`、`agent/config.py`、`agent/init_match_tables.py`、`agent/message_agent.py`、`AGENTS.md`、`CHANGELOG.md`
+
 ## v1.12.5 (2026-12-24)
 
 ### 修复 — 点卡片按钮直接报错、卡片和表格都不更新
